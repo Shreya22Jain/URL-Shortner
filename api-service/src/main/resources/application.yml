@@ -1,0 +1,91 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: api-service
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: false
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+sharding:
+  enabled: true
+  shard-count: 2
+  datasources:
+    - url: jdbc:mysql://localhost:3307/urlshortener?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      username: root
+      password: changeme
+      driver-class-name: com.mysql.cj.jdbc.Driver
+    - url: jdbc:mysql://localhost:3308/urlshortener?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      username: root
+      password: changeme
+      driver-class-name: com.mysql.cj.jdbc.Driver
+
+url-shortener:
+  base-url: http://localhost:8082
+  analytics-service-url: http://localhost:8083
+
+flyway:
+  shard-migration-enabled: true
+
+rate-limit:
+  api:
+    capacity: 10
+    refill-per-second: 0.167
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      show-details: always
+
+---
+# Single MySQL + local Redis/Kafka — no Docker required (see LOCAL_SETUP.md)
+spring:
+  config:
+    activate:
+      on-profile: local
+
+sharding:
+  enabled: true
+  shard-count: 1
+  datasources:
+    - url: jdbc:mysql://localhost:3306/urlshortener?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      username: root
+      password:
+      driver-class-name: com.mysql.cj.jdbc.Driver
+
+---
+spring:
+  config:
+    activate:
+      on-profile: docker
+  data:
+    redis:
+      host: redis
+      port: 6379
+
+sharding:
+  datasources:
+    - url: jdbc:mysql://mysql-shard-0:3306/urlshortener?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      username: root
+      password: changeme
+      driver-class-name: com.mysql.cj.jdbc.Driver
+    - url: jdbc:mysql://mysql-shard-1:3306/urlshortener?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      username: root
+      password: changeme
+      driver-class-name: com.mysql.cj.jdbc.Driver
+
+url-shortener:
+  base-url: http://localhost:8082
+  analytics-service-url: http://analytics-service:8083
